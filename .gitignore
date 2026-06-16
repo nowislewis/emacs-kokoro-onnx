@@ -1,0 +1,10 @@
+# model files (downloaded via `make models`, ~340MB)
+/models/
+
+# python venvs
+/.venv/
+__pycache__/
+*.pyc
+
+# generated audio
+*.wav

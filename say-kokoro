@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+"""say-kokoro: read text from stdin/arg, speak via kokoro-onnx (play or save wav).
+
+Model files are resolved relative to this script's repo (./models/), so the
+whole thing is self-contained.
+
+Usage:
+  echo "hello world" | say-kokoro                  # play through ffplay
+  echo "hello world" | say-kokoro --save out.wav   # save wav, no playback
+  say-kokoro --list-voices                         # list available voices
+
+Options:
+  --save PATH      save wav to PATH instead of playing
+  --voice NAME     voice name (default: af_heart)
+  --speed FLOAT    speed multiplier (default: 1.0)
+  --lang CODE      language (default: en-us)
+  --list-voices    print available voice names and exit
+"""
+import os
+import sys
+import io
+import argparse
+import subprocess
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODEL_DIR = os.path.join(HERE, "models")
+MODEL = os.path.join(MODEL_DIR, "kokoro-v1.0.onnx")
+VOICES = os.path.join(MODEL_DIR, "voices-v1.0.bin")
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--save", default=None)
+    p.add_argument("--voice", default="af_heart")
+    p.add_argument("--speed", type=float, default=1.0)
+    p.add_argument("--lang", default="en-us")
+    p.add_argument("--list-voices", action="store_true")
+    p.add_argument("text", nargs="?", default=None)
+    args = p.parse_args()
+
+    for f in (MODEL, VOICES):
+        if not os.path.exists(f):
+            sys.exit(f"Missing model file: {f}\nRun `make models` in the repo.")
+
+    import soundfile as sf
+    from kokoro_onnx import Kokoro
+
+    kokoro = Kokoro(MODEL, VOICES)
+
+    if args.list_voices:
+        print("\n".join(sorted(kokoro.get_voices())))
+        return
+
+    text = args.text if args.text is not None else sys.stdin.read()
+    text = text.strip()
+    if not text:
+        sys.exit(0)
+
+    samples, sr = kokoro.create(text, voice=args.voice, speed=args.speed, lang=args.lang)
+
+    if args.save:
+        out = os.path.expanduser(args.save)
+        sf.write(out, samples, sr)
+        print(f"Saved {out}")
+        return
+
+    buf = io.BytesIO()
+    sf.write(buf, samples, sr, format="WAV")
+    proc = subprocess.Popen(
+        ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "-"],
+        stdin=subprocess.PIPE,
+    )
+    proc.communicate(buf.getvalue())
+
+
+if __name__ == "__main__":
+    main()

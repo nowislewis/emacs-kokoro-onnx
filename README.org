@@ -1,0 +1,31 @@
+#+TITLE: emacs-kokoro-onnx
+
+Read the region or buffer aloud (or save to wav) using local [[https://github.com/thewh1teagle/kokoro-onnx][Kokoro-ONNX]] TTS.
+CPU only, no GPU, no server.
+
+* Setup
+#+begin_src sh
+pip install -U kokoro-onnx soundfile   # in your venv (needs ffplay too)
+make                                   # download model files (~340MB)
+#+end_src
+
+* Emacs
+#+begin_src emacs-lisp
+(add-to-list 'load-path "~/Documents/codes/emacs-kokoro-onnx")
+(require 'emacs-kokoro)
+(global-set-key (kbd "C-c r") #'emacs-kokoro-read)        ; speak
+(global-set-key (kbd "C-c w") #'emacs-kokoro-save)        ; save wav
+(global-set-key (kbd "C-c R") #'emacs-kokoro-stop)        ; stop
+(global-set-key (kbd "C-c v") #'emacs-kokoro-pick-voice)  ; pick voice
+#+end_src
+
+Python is auto-detected (first interpreter that can =import kokoro_onnx=).
+Override with =(setq emacs-kokoro-python "/path/to/python3")= if needed.
+
+* CLI
+#+begin_src sh
+echo "Hello" | ./say-kokoro                # play
+echo "Hello" | ./say-kokoro --save out.wav # save
+echo "" | ./say-kokoro --list-voices       # list voices
+# --voice af_heart  --speed 1.0  --lang en-us
+#+end_src
